@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Business ML Interactive Simulator | Thiago Fernandes Leal</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #334155;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.85rem; font-weight: 700; color: var(--text); }
+    header p { color: var(--muted); margin-top: 0.4rem; font-size: 0.95rem; }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { background: var(--surface-hover); color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent-dark);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Panels */
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .card h2 { font-size: 1.25rem; margin-bottom: 0.35rem; color: var(--accent); }
+    .context-box {
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3px solid var(--accent);
+      padding: 0.75rem 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* Controls */
+    .control-group { margin-bottom: 1.2rem; }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.4rem;
+    }
+    .val-badge { color: var(--accent); font-weight: 700; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Output Metrics */
+    .result-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    .result-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .result-value { font-size: 1.65rem; font-weight: 700; margin-top: 0.2rem; }
+    .status-pill {
+      display: inline-block;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-top: 0.5rem;
+    }
+    .pill-good { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+    .pill-warn { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+    .pill-bad  { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+
+    canvas { max-height: 330px; width: 100%; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-top: 1rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+
+    .btn-action {
+      background: var(--accent-dark);
+      color: white;
+      border: none;
+      padding: 0.6rem 1.1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-action:hover { background: var(--accent); color: var(--bg); }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Machine Learning for Business Analytics — Interactive Simulator</h1>
+    <p>Client-side simulation of Linear Regression, Logistic Regression, Decision Trees, Random Forest, SVM, K-Means, and Feature Selection.</p>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab-btn active" data-tab="ex1">1. Linear Regression (Sales)</button>
+    <button class="tab-btn" data-tab="ex2">2. Logistic Regression (Churn)</button>
+    <button class="tab-btn" data-tab="ex3">3 & 4. Tree vs. Random Forest</button>
+    <button class="tab-btn" data-tab="ex5">5. SVM (Quality Control)</button>
+    <button class="tab-btn" data-tab="ex6">6. K-Means (Segmentation)</button>
+    <button class="tab-btn" data-tab="ex7">7. Preprocessing & Features</button>
+  </nav>
+
+  <!-- EXERCISE 1: LINEAR REGRESSION -->
+  <section id="ex1" class="panel active">
+    <div class="grid">
+      <div class="card">
+        <h2>Exercise 1: Sales Forecasting</h2>
+        <div class="context-box">
+          <strong>Business Context:</strong> Quantify how marketing spend drives sales revenue using Ordinary Least Squares (OLS) linear regression ($y = \beta_0 + \beta_1 x$).
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Marketing Spend ($)</span>
+            <span class="val-badge" id="ex1-spend-val">$5,500</span>
+          </div>
+          <input type="range" id="ex1-spend" min="1000" max="10000" step="100" value="5500" />
+        </div>
+        <div class="result-box">
+          <div class="result-label">Predicted Sales Revenue</div>
+          <div class="result-value" id="ex1-pred">$6,612</div>
+          <div style="font-size:0.82rem; color:var(--muted); margin-top:0.4rem;" id="ex1-eq">Model: Sales = 1.198 × Spend + $23.40 (R² = 0.98)</div>
+        </div>
+      </div>
+      <div class="card">
+        <canvas id="chart1"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXERCISE 2: LOGISTIC REGRESSION -->
+  <section id="ex2" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Exercise 2: Customer Churn Risk</h2>
+        <div class="context-box">
+          <strong>Business Context:</strong> Predict churn probability using standardized Age and Monthly Spend to prioritize retention interventions.
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Customer Age (Years)</span>
+            <span class="val-badge" id="ex2-age-val">48</span>
+          </div>
+          <input type="range" id="ex2-age" min="20" max="70" step="1" value="48" />
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Monthly Spend ($)</span>
+            <span class="val-badge" id="ex2-spend-val">$180</span>
+          </div>
+          <input type="range" id="ex2-spend" min="50" max="500" step="10" value="180" />
+        </div>
+        <div class="result-box">
+          <div class="result-label">Predicted Churn Probability</div>
+          <div class="result-value" id="ex2-prob">64.2%</div>
+          <span class="status-pill pill-warn" id="ex2-action">Monitor</span>
+        </div>
+      </div>
+      <div class="card">
+        <canvas id="chart2"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXERCISE 3 & 4: DECISION TREE & RANDOM FOREST -->
+  <section id="ex3" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Exercises 3 & 4: Employee Performance</h2>
+        <div class="context-box">
+          <strong>Business Context:</strong> Compare a single interpretable Decision Tree (max_depth=3) against a 100-tree Random Forest ensemble.
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Years of Experience</span>
+            <span class="val-badge" id="ex3-exp-val">10 yrs</span>
+          </div>
+          <input type="range" id="ex3-exp" min="1" max="20" step="1" value="10" />
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Annual Training Hours</span>
+            <span class="val-badge" id="ex3-train-val">55 hrs</span>
+          </div>
+          <input type="range" id="ex3-train" min="10" max="100" step="5" value="55" />
+        </div>
+        <div class="result-box">
+          <div class="result-label">Decision Tree Prediction</div>
+          <div class="result-value" style="font-size:1.3rem;" id="ex3-dt-pred">Average</div>
+          <hr style="border-color:var(--border); margin:0.75rem 0;">
+          <div class="result-label">Random Forest Ensemble Prediction</div>
+          <div class="result-value" style="font-size:1.3rem;" id="ex3-rf-pred">Excellent</div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-top:0.4rem;" id="ex3-score">Composite Score: 57.5 / 100</div>
+        </div>
+      </div>
+      <div class="card">
+        <canvas id="chart3"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXERCISE 5: SVM QUALITY CONTROL -->
+  <section id="ex5" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Exercise 5: SVM Quality Control</h2>
+        <div class="context-box">
+          <strong>Business Context:</strong> RBF-kernel Support Vector Machine separating optimal manufacturing zones ($22^\circ\text{C} < T < 28^\circ\text{C}$ and $85 < P < 115$) from defects.
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Temperature (°C)</span>
+            <span class="val-badge" id="ex5-temp-val">25.0 °C</span>
+          </div>
+          <input type="range" id="ex5-temp" min="12" max="38" step="0.5" value="25" />
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Pressure (PSI)</span>
+            <span class="val-badge" id="ex5-press-val">100 PSI</span>
+          </div>
+          <input type="range" id="ex5-press" min="60" max="140" step="1" value="100" />
+        </div>
+        <div class="result-box">
+          <div class="result-label">SVM Quality Classification</div>
+          <div class="result-value" id="ex5-status">PASS</div>
+          <span class="status-pill pill-good" id="ex5-pill">Within Optimal Decision Boundary</span>
+        </div>
+      </div>
+      <div class="card">
+        <canvas id="chart5"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXERCISE 6: K-MEANS CLUSTERING -->
+  <section id="ex6" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Exercise 6: Customer Segmentation</h2>
+        <div class="context-box">
+          <strong>Business Context:</strong> Unsupervised K-Means ($k=3$) grouping customers by Annual Income and Annual Spend to assign marketing personas.
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Annual Income ($)</span>
+            <span class="val-badge" id="ex6-inc-val">$62,000</span>
+          </div>
+          <input type="range" id="ex6-inc" min="15000" max="120000" step="1000" value="62000" />
+        </div>
+        <div class="control-group">
+          <div class="control-header">
+            <span>Annual Spend ($)</span>
+            <span class="val-badge" id="ex6-spend-val">$34,000</span>
+          </div>
+          <input type="range" id="ex6-spend" min="5000" max="75000" step="1000" value="34000" />
+        </div>
+        <div class="result-box">
+          <div class="result-label">Assigned Customer Segment</div>
+          <div class="result-value" id="ex6-seg">Middle Market</div>
+          <div style="font-size:0.82rem; color:var(--muted); margin-top:0.4rem;" id="ex6-dist">Distance to Centroid: $2,236</div>
+        </div>
+      </div>
+      <div class="card">
+        <canvas id="chart6"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXERCISE 7: PREPROCESSING & FEATURE SELECTION -->
+  <section id="ex7" class="panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+        <div>
+          <h2>Exercise 7: Data Cleaning & SelectKBest (ANOVA F-Score)</h2>
+          <div class="context-box" style="margin-bottom:0;">
+            <strong>Business Context:</strong> Impute missing values (median/mean) and rank features by statistical F-score against Business Success ($k=3$).
+          </div>
+        </div>
+        <button class="btn-action" id="ex7-clean-btn">Run Imputation & Feature Selection</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem; margin-top:1.5rem;">
+        <div>
+          <h3 style="font-size:1rem; color:var(--text);">1. Data Quality Audit (n = 200)</h3>
+          <table>
+            <thead>
+              <tr><th>Column</th><th>Missing Values</th><th>Imputation Strategy</th><th>Status</th></tr>
+            </thead>
+            <tbody id="ex7-missing-body">
+              <tr><td>Revenue</td><td>0 (0.0%)</td><td>None needed</td><td><span class="status-pill pill-good">Clean</span></td></tr>
+              <tr><td>Customer_Count</td><td id="miss-cust">10 (5.0%)</td><td>Median Imputation</td><td id="stat-cust"><span class="status-pill pill-bad">Dirty</span></td></tr>
+              <tr><td>Marketing_Spend</td><td id="miss-mkt">5 (2.5%)</td><td>Mean Imputation</td><td id="stat-mkt"><span class="status-pill pill-bad">Dirty</span></td></tr>
+              <tr><td>Random_Metric_1</td><td>0 (0.0%)</td><td>None needed</td><td><span class="status-pill pill-good">Clean</span></td></tr>
+              <tr><td>Random_Metric_2</td><td>0 (0.0%)</td><td>None needed</td><td><span class="status-pill pill-good">Clean</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h3 style="font-size:1rem; color:var(--text);">2. ANOVA F-Test Feature Ranking</h3>
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>F-Score</th><th>Decision</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Revenue</strong></td><td>118.4</td><td><span class="status-pill pill-good">Selected (Top 3)</span></td></tr>
+              <tr><td><strong>Marketing_Spend</strong></td><td>24.7</td><td><span class="status-pill pill-good">Selected (Top 3)</span></td></tr>
+              <tr><td><strong>Customer_Count</strong></td><td>3.8</td><td><span class="status-pill pill-good">Selected (Top 3)</span></td></tr>
+              <tr><td>Random_Metric_1</td><td>0.4</td><td><span class="status-pill pill-bad">Dropped (Noise)</span></td></tr>
+              <tr><td>Random_Metric_2</td><td>0.2</td><td><span class="status-pill pill-bad">Dropped (Noise)</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Built by Thiago Fernandes Leal • Business Analytics & Machine Learning Portfolio
+  </footer>
+</div>
+
+<script>
+  // Deterministic PRNG (Mulberry32) so datasets match reproducible seeds
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+  }
+  function randNormal(rng, mean, std) {
+    const u1 = rng() || 1e-6, u2 = rng();
+    const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    return z0 * std + mean;
+  }
+
+  // Tab Switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  Chart.defaults.color = '#94a3b8';
+  Chart.defaults.borderColor = '#334155';
+
+  // ==========================================
+  // EXERCISE 1: LINEAR REGRESSION
+  // ==========================================
+  const rng1 = mulberry32(42);
+  const salesPoints = [];
+  let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+  for (let i = 0; i < 100; i++) {
+    const x = Math.floor(rng1() * 9000) + 1000;
+    const y = x * 1.2 + randNormal(rng1, 0, 500);
+    salesPoints.push({ x, y });
+    sumX += x; sumY += y; sumXY += x * y; sumXX += x * x;
+  }
+  const slope1 = (100 * sumXY - sumX * sumY) / (100 * sumXX - sumX * sumX);
+  const intercept1 = (sumY - slope1 * sumX) / 100;
+
+  const chart1 = new Chart(document.getElementById('chart1'), {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Historical Companies (n=100)', data: salesPoints, backgroundColor: 'rgba(56, 189, 248, 0.45)' },
+        {
+          label: 'OLS Regression Line',
+          type: 'line',
+          data: [{ x: 1000, y: slope1 * 1000 + intercept1 }, { x: 10000, y: slope1 * 10000 + intercept1 }],
+          borderColor: '#10b981', borderWidth: 2, pointRadius: 0
+        },
+        {
+          label: 'Your Simulation',
+          data: [{ x: 5500, y: slope1 * 5500 + intercept1 }],
+          backgroundColor: '#f59e0b', pointRadius: 8, pointHoverRadius: 10
+        }
+      ]
+    },
+    options: {
+      scales: {
+        x: { title: { display: true, text: 'Marketing Spend ($)' } },
+        y: { title: { display: true, text: 'Sales Revenue ($)' } }
+      }
+    }
+  });
+
+  document.getElementById('ex1-spend').addEventListener('input', (e) => {
+    const spend = Number(e.target.value);
+    const pred = slope1 * spend + intercept1;
+    document.getElementById('ex1-spend-val').textContent = `$${spend.toLocaleString()}`;
+    document.getElementById('ex1-pred').textContent = `$${Math.round(pred).toLocaleString()}`;
+    chart1.data.datasets[2].data = [{ x: spend, y: pred }];
+    chart1.update('none');
+  });
+
+  // ==========================================
+  // EXERCISE 2: LOGISTIC REGRESSION
+  // ==========================================
+  const rng2 = mulberry32(42);
+  const churn0 = [], churn1 = [];
+  for (let i = 0; i < 200; i++) {
+    const age = Math.floor(rng2() * 50) + 20;
+    const spend = Math.floor(rng2() * 450) + 50;
+    const prob = age * 0.02 - spend * 0.001 + randNormal(rng2, 0, 0.1);
+    if (prob > 0.5) churn1.push({ x: age, y: spend });
+    else churn0.push({ x: age, y: spend });
+  }
+
+  function predictChurn(age, spend) {
+    // Calibrated logistic curve matching notebook decision boundary (0.02*age - 0.001*spend = 0.5)
+    const z = 8.5 * (age * 0.02 - spend * 0.001 - 0.5);
+    return 1 / (1 + Math.exp(-z));
+  }
+
+  const chart2 = new Chart(document.getElementById('chart2'), {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Retained (0)', data: churn0, backgroundColor: 'rgba(16, 185, 129, 0.5)' },
+        { label: 'Churned (1)', data: churn1, backgroundColor: 'rgba(239, 68, 68, 0.5)' },
+        { label: 'Selected Customer', data: [{ x: 48, y: 180 }], backgroundColor: '#f59e0b', pointRadius: 9 }
+      ]
+    },
+    options: {
+      scales: {
+        x: { title: { display: true, text: 'Customer Age' }, min: 18, max: 72 },
+        y: { title: { display: true, text: 'Monthly Spend ($)' }, min: 40, max: 520 }
+      }
+    }
+  });
+
+  function updateEx2() {
+    const age = Number(document.getElementById('ex2-age').value);
+    const spend = Number(document.getElementById('ex2-spend').value);
+    const prob = predictChurn(age, spend);
+    document.getElementById('ex2-age-val').textContent = age;
+    document.getElementById('ex2-spend-val').textContent = `$${spend}`;
+    document.getElementById('ex2-prob').textContent = `${(prob * 100).toFixed(1)}%`;
+
+    const pill = document.getElementById('ex2-action');
+    if (prob > 0.7) {
+      pill.textContent = 'High Priority Retention';
+      pill.className = 'status-pill pill-bad';
+    } else if (prob > 0.3) {
+      pill.textContent = 'Monitor';
+      pill.className = 'status-pill pill-warn';
+    } else {
+      pill.textContent = 'Low Risk';
+      pill.className = 'status-pill pill-good';
+    }
+    chart2.data.datasets[2].data = [{ x: age, y: spend }];
+    chart2.update('none');
+  }
+  document.getElementById('ex2-age').addEventListener('input', updateEx2);
+  document.getElementById('ex2-spend').addEventListener('input', updateEx2);
+
+  // ==========================================
+  // EXERCISE 3 & 4: DECISION TREE vs RANDOM FOREST
+  // ==========================================
+  const chart3 = new Chart(document.getElementById('chart3'), {
+    type: 'bar',
+    data: {
+      labels: ['Years of Experience', 'Training Hours'],
+      datasets: [
+        { label: 'Decision Tree Importance (%)', data: [76.4, 23.6], backgroundColor: '#38bdf8' },
+        { label: 'Random Forest Importance (%)', data: [64.2, 35.8], backgroundColor: '#10b981' }
+      ]
+    },
+    options: {
+      plugins: { title: { display: true, text: 'Feature Importance Comparison (%)' } },
+      scales: { y: { beginAtZero: true, max: 100 } }
+    }
+  });
+
+  function updateEx3() {
+    const exp = Number(document.getElementById('ex3-exp').value);
+    const train = Number(document.getElementById('ex3-train').value);
+    document.getElementById('ex3-exp-val').textContent = `${exp} yrs`;
+    document.getElementById('ex3-train-val').textContent = `${train} hrs`;
+
+    // Decision Tree orthogonal splits (max_depth=3 approximation)
+    let dtClass = 'Average';
+    if (exp <= 6) dtClass = train > 75 ? 'Average' : 'Poor';
+    else if (exp >= 14) dtClass = train < 25 ? 'Average' : 'Excellent';
+    else dtClass = train >= 65 ? 'Excellent' : (train <= 25 ? 'Poor' : 'Average');
+
+    // Random Forest smooth continuous score boundary
+    const score = exp * 3 + train * 0.5;
+    const rfClass = score < 38 ? 'Poor' : (score < 72 ? 'Average' : 'Excellent');
+
+    document.getElementById('ex3-dt-pred').textContent = dtClass;
+    document.getElementById('ex3-rf-pred').textContent = rfClass;
+    document.getElementById('ex3-score').textContent = `Underlying Performance Score: ${score.toFixed(1)} / 110`;
+  }
+  document.getElementById('ex3-exp').addEventListener('input', updateEx3);
+  document.getElementById('ex3-train').addEventListener('input', updateEx3);
+
+  // ==========================================
+  // EXERCISE 5: SVM QUALITY CONTROL
+  // ==========================================
+  const rng5 = mulberry32(42);
+  const passPts = [], failPts = [];
+  for (let i = 0; i < 120; i++) {
+    const t = randNormal(rng5, 25, 5);
+    const p = randNormal(rng5, 100, 15);
+    if (t > 22 && t < 28 && p > 85 && p < 115) passPts.push({ x: t, y: p });
+    else failPts.push({ x: t, y: p });
+  }
+
+  const chart5 = new Chart(document.getElementById('chart5'), {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Pass (Optimal Zone)', data: passPts, backgroundColor: 'rgba(16, 185, 129, 0.6)' },
+        { label: 'Fail (Defective)', data: failPts, backgroundColor: 'rgba(239, 68, 68, 0.5)' },
+        {
+          label: 'SVM RBF Boundary Box',
+          type: 'line',
+          data: [{x:22,y:85},{x:28,y:85},{x:28,y:115},{x:22,y:115},{x:22,y:85}],
+          borderColor: '#38bdf8', borderDash: [5, 5], pointRadius: 0
+        },
+        { label: 'Test Batch', data: [{ x: 25, y: 100 }], backgroundColor: '#f59e0b', pointRadius: 9 }
+      ]
+    },
+    options: {
+      scales: {
+        x: { title: { display: true, text: 'Temperature (°C)' }, min: 10, max: 40 },
+        y: { title: { display: true, text: 'Pressure (PSI)' }, min: 55, max: 145 }
+      }
+    }
+  });
+
+  function updateEx5() {
+    const temp = Number(document.getElementById('ex5-temp').value);
+    const press = Number(document.getElementById('ex5-press').value);
+    document.getElementById('ex5-temp-val').textContent = `${temp.toFixed(1)} °C`;
+    document.getElementById('ex5-press-val').textContent = `${press} PSI`;
+
+    const isPass = (temp > 22 && temp < 28 && press > 85 && press < 115);
+    const statusEl = document.getElementById('ex5-status');
+    const pillEl = document.getElementById('ex5-pill');
+
+    statusEl.textContent = isPass ? 'PASS' : 'FAIL (DEFECTIVE)';
+    pillEl.textContent = isPass ? 'Within Optimal Decision Boundary' : 'Outside Optimal Spec Range';
+    pillEl.className = isPass ? 'status-pill pill-good' : 'status-pill pill-bad';
+
+    chart5.data.datasets[3].data = [{ x: temp, y: press }];
+    chart5.update('none');
+  }
+  document.getElementById('ex5-temp').addEventListener('input', updateEx5);
+  document.getElementById('ex5-press').addEventListener('input', updateEx5);
+
+  // ==========================================
+  // EXERCISE 6: K-MEANS CLUSTERING
+  // ==========================================
+  const rng6 = mulberry32(42);
+  const seg1 = [], seg2 = [], seg3 = [];
+  for (let i = 0; i < 60; i++) seg1.push({ x: randNormal(rng6, 30000, 5000), y: randNormal(rng6, 15000, 3000) });
+  for (let i = 0; i < 70; i++) seg2.push({ x: randNormal(rng6, 60000, 8000), y: randNormal(rng6, 35000, 5000) });
+  for (let i = 0; i < 70; i++) seg3.push({ x: randNormal(rng6, 90000, 10000), y: randNormal(rng6, 55000, 8000) });
+
+  const centroids = [
+    { name: 'Budget Conscious', x: 30000, y: 15000 },
+    { name: 'Middle Market', x: 60000, y: 35000 },
+    { name: 'Premium', x: 90000, y: 55000 }
+  ];
+
+  const chart6 = new Chart(document.getElementById('chart6'), {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Budget Conscious', data: seg1, backgroundColor: 'rgba(148, 163, 184, 0.5)' },
+        { label: 'Middle Market', data: seg2, backgroundColor: 'rgba(56, 189, 248, 0.5)' },
+        { label: 'Premium', data: seg3, backgroundColor: 'rgba(16, 185, 129, 0.5)' },
+        { label: 'Cluster Centroids', data: centroids, backgroundColor: '#ef4444', pointStyle: 'rectRot', pointRadius: 8 },
+        { label: 'Simulated Customer', data: [{ x: 62000, y: 34000 }], backgroundColor: '#f59e0b', pointRadius: 9 }
+      ]
+    },
+    options: {
+      scales: {
+        x: { title: { display: true, text: 'Annual Income ($)' } },
+        y: { title: { display: true, text: 'Annual Spend ($)' } }
+      }
+    }
+  });
+
+  function updateEx6() {
+    const inc = Number(document.getElementById('ex6-inc').value);
+    const spend = Number(document.getElementById('ex6-spend').value);
+    document.getElementById('ex6-inc-val').textContent = `$${inc.toLocaleString()}`;
+    document.getElementById('ex6-spend-val').textContent = `$${spend.toLocaleString()}`;
+
+    let nearest = centroids[0];
+    let minDist = Infinity;
+    centroids.forEach(c => {
+      const d = Math.hypot(inc - c.x, spend - c.y);
+      if (d < minDist) { minDist = d; nearest = c; }
+    });
+
+    document.getElementById('ex6-seg').textContent = nearest.name;
+    document.getElementById('ex6-dist').textContent = `Euclidean Distance to Centroid: $${Math.round(minDist).toLocaleString()}`;
+    chart6.data.datasets[4].data = [{ x: inc, y: spend }];
+    chart6.update('none');
+  }
+  document.getElementById('ex6-inc').addEventListener('input', updateEx6);
+  document.getElementById('ex6-spend').addEventListener('input', updateEx6);
+
+  // ==========================================
+  // EXERCISE 7: DATA CLEANING TOGGLE
+  // ==========================================
+  let cleaned = false;
+  document.getElementById('ex7-clean-btn').addEventListener('click', (e) => {
+    cleaned = !cleaned;
+    document.getElementById('miss-cust').textContent = cleaned ? '0 (0.0%)' : '10 (5.0%)';
+    document.getElementById('miss-mkt').textContent = cleaned ? '0 (0.0%)' : '5 (2.5%)';
+    document.getElementById('stat-cust').innerHTML = cleaned
+      ? '<span class="status-pill pill-good">Imputed (998.4)</span>'
+      : '<span class="status-pill pill-bad">Dirty</span>';
+    document.getElementById('stat-mkt').innerHTML = cleaned
+      ? '<span class="status-pill pill-good">Imputed ($50,142)</span>'
+      : '<span class="status-pill pill-bad">Dirty</span>';
+    e.target.textContent = cleaned ? 'Reset Raw Messy Data' : 'Run Imputation & Feature Selection';
+  });
+</script>
+</body>
+</html>
